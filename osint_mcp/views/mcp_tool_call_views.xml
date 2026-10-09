@@ -55,19 +55,18 @@
                                 string="Edit"
                                 context="{'field_name': 'arguments', 'input_schema': input_schema}"/>
                                 
-                            <notebook>
-                                <page string="Tool description">
+             
+                                <group string="Tool description">
                                     <field name="tool_description" nolabel="1"/>
-                                </page>
-                                <page string="Input schema (reference)">
                                     <field name="input_schema" nolabel="1" widget="json_readonly"/>
-                                </page>
-                            </notebook>       
+                                    
+                                </group>
+
+                    
                         </page>
                         <page string="Response" name="response" invisible="state == 'draft'">
                             <group>
-                                <field name="error_message" invisible="not error_message"/>
-                                <field name="result_text"/>
+                                <field name="content"/>
                             </group>
                             <separator string="Structured content"
                                        invisible="not structured_content"/>

@@ -167,7 +167,7 @@ class LitellmPrompt(models.Model):
             reply_message = {
                 'prompt_id': self.id,
                 'role': 'assistant',
-                'content': content,
+                'content': content or '',
                 'message_json': message_json,
 
                 'prompt_eval_count': usage.prompt_tokens,
@@ -178,7 +178,7 @@ class LitellmPrompt(models.Model):
                     'response': content,
                     'message_ids': [(0, 0, reply_message)],
                 })
-            
+            print('------reply_message----------', reply_message)
             # Tools call response message
             if tool_calls:
                 tool_message_ids = self.env['litellm.prompt.message']
@@ -190,6 +190,7 @@ class LitellmPrompt(models.Model):
 
                        
                     tool_call = self.env['fastmcp.tool.call'].create_tool_call(tool)
+                    print('----tool_call---------', tool_call)
                     tool_message_vals['response_tool_call_id'] = tool_call.id
                     
                     tool_message_ids += self.env['litellm.prompt.message'].create(tool_message_vals)    

@@ -2,7 +2,7 @@
 <odoo>
 
     <record id="fastmcp_server_odoo" model="fastmcp.server">
-        <field name="name">Odoo</field>
+        <field name="name">internal_odoo</field>
         <field name="built_in" eval="True"/>
     </record>
         

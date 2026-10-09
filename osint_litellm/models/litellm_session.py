@@ -12,7 +12,7 @@ _logger = logging.getLogger(__name__)
 
 class LitellmSession(models.Model):
     _name = 'litellm.session'
-    _description = 'AI Session'
+    _description = 'AI Session, group of prompt requests and messages'
 
     name = fields.Char('Name', required=True)
     fields.Datetime('Date', default=fields.Datetime.now)
@@ -63,7 +63,7 @@ class LitellmSession(models.Model):
     def get_internal_mcp(self):
         """ get default internal mcp """
         # Todo filter and select mcp server by context
-        odoo_mcp = self.env['fastmcp.server'].search([('name', '=', 'odoo')])
+        odoo_mcp = self.env['fastmcp.server'].search([('name', '=', 'internal_odoo')])
         return odoo_mcp
         
         

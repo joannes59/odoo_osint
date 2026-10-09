@@ -44,13 +44,18 @@ class FastMCPToolCall(models.Model):
     # --- Execution & response -------------------------------------------
     state = fields.Selection(
         [('draft', 'Draft'), ('success', 'Success'), ('error', 'Error')],
-        default='draft', required=True, readonly=True, copy=False, index=True,
+        default='draft', store=True, copy=False, index=True,
+        compute="_compute_state"
     )
+    content = fields.Text('Content', compute="_compute_state")
+    
     call_date = fields.Datetime('Called on', readonly=True, copy=False)
     duration = fields.Float('Duration (s)', readonly=True, copy=False, digits=(16, 3))
+    
+
     result_text = fields.Text('Text Result', readonly=True, copy=False)
     structured_content = fields.Text('Structured Content', readonly=True, copy=False)
-    raw_response = fields.Text('Raw Response', readonly=True, copy=False)
+    raw_response = fields.Json('Raw Response', readonly=True, copy=False)
     error_message = fields.Text('Error', readonly=True, copy=False)
 
     # ---------------------------------------------------------------------
@@ -61,10 +66,50 @@ class FastMCPToolCall(models.Model):
         for call in self:
             call.display_name = f"{call.tool_id.name or ''}"
 
+    @api.depends('raw_response')
+    def _compute_state(self):
+        for call in self:
+            if not call.raw_response:
+                call.state = 'draft'
+                call.content = ''
+            else:
+                if call.raw_response.get('isError'):
+                    call.state = 'error'
+                else:
+                    call.state = 'success'
+                    
+                texts = []
+                for block in call.raw_response.get('content', []):
+                    if type(block) == dict and block.get('type', None) == 'text':
+                        texts.append(block.get('text'))
+                    else:
+                        # image / audio / resource: kept in raw_response only
+                        pass
+                
+                call.content = "\n".join(texts)
 
+            
     # ---------------------------------------------------------------------
     # Helpers
     # ---------------------------------------------------------------------
+
+    @api.model
+    def to_json(self, response_tool_calls):
+        """ convert and save tools """
+        result = {}
+        
+        if response_tool_calls is not None:
+            if isinstance(response_tool_calls, dict):
+                result = response_tool_calls
+            elif hasattr(response_tool_calls, 'model_dump'):          # Pydantic v2, v3
+                result = response_tool_calls.model_dump(exclude_none=True)
+            elif hasattr(response_tool_calls, 'dict'):              # Pydantic v1
+                result = response_tool_calls.dict(exclude_none=True)
+            else:
+                # TODO erreur format
+                result = {}
+     
+        return result
 
     @api.model
     def create_tool_call(self, tool):
@@ -102,7 +147,7 @@ class FastMCPToolCall(models.Model):
                     tool_call_vals['error_message'] = f'JSON argument error:{e}'
                     
             else:
-                tool_call_vals['state'] = 'error'
+                tool_call_vals = {'state': 'error'}
                 tool_call_vals['error_message'] = f'Tool not finding: {function_name}'
                 
             tool_call = self.env['fastmcp.tool.call'].create(tool_call_vals)
@@ -122,30 +167,12 @@ class FastMCPToolCall(models.Model):
 
     def _prepare_result_vals(self, result):
         """Convert a CallToolResult into field values."""
-        data = result.model_dump(mode='json', by_alias=True, exclude_none=True)
-
-        texts = []
-        for block in result.content or []:
-            if getattr(block, 'type', None) == 'text':
-                texts.append(block.text)
-            else:
-                # image / audio / resource: kept in raw_response only
-                texts.append(f"[{getattr(block, 'type', 'unknown')}]")
-        text = "\n".join(texts)
-
-        structured = getattr(result, 'structuredContent', None)
-        is_error = bool(getattr(result, 'isError', False))
-
-        return {
-            'state': 'error' if is_error else 'success',
-            'result_text': text or False,
-            'structured_content': (
-                json.dumps(structured, indent=2, ensure_ascii=False)
-                if structured is not None else False
-            ),
-            'raw_response': json.dumps(data, indent=2, ensure_ascii=False),
-            'error_message': (text or _("The tool reported an error.")) if is_error else False,
-        }
+        #data = result.model_dump(mode='json', by_alias=True, exclude_none=True)
+        print('----_prepare_result_vals----result-----', type(result), result)
+        print('-------------dir(result--------------', dir(result))
+        
+        data = self.to_json(result)
+        return {'raw_response': data}
 
     # ---------------------------------------------------------------------
     # Actions
@@ -184,6 +211,7 @@ class FastMCPToolCall(models.Model):
         """ Call external MCP server """
         self.ensure_one()
         server = self.tool_id.mcp_server_id
+        raw_response = {'isError': True, 'content': ''}
 
         try:
             result = self._run_async_call(
@@ -197,13 +225,13 @@ class FastMCPToolCall(models.Model):
             error_message = ''
             for exc in e.exceptions:
                 error_message += flatten_exception(exc)
-
-            self.state = 'error'
-            self.error_message = error_message
+                
+            raw_response['content'] = error_message
 
         else:
-            vals = self._prepare_result_vals(result)
-            self.write(vals)
+            raw_response = self.to_json(result)
+        
+        self.write({'raw_response': raw_response})
             
             
     def _get_eval_context(self):
@@ -213,9 +241,8 @@ class FastMCPToolCall(models.Model):
         eval_context = {
             'env': self.env,
             'tool_call': self,
-            'args': self.arguments or {},
-            'result': {},   # the python code return response in this dic
-            'log': lambda msg: self._logger_info(msg), 
+            'properties': self.arguments or {},
+            'result': None,   # the python code return response
         }
         return eval_context
 
