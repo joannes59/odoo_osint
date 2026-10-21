@@ -1,0 +1,20 @@
+services:
+  mcp-playwright:
+    image: mcr.microsoft.com/playwright/mcp
+    container_name: mcp-playwright
+    init: true
+    ports:
+      - "8931:8931"
+    command:
+      - "--headless"
+      - "--browser"
+      - "chromium"
+      - "--no-sandbox"
+      - "--host"
+      - "127.0.0.1"
+      - "--port"
+      - "8931"
+      - "--allowed-hosts"
+      - "*"
+    shm_size: "1gb"
+    restart: unless-stopped

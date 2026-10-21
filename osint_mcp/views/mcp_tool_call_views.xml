@@ -28,6 +28,8 @@
                 <header>
                     <button name="action_call_tool" type="object" string="Call tool"
                             class="btn-primary" />
+                    <button name="check_tool_call" type="object" string="Check tool"
+                            class="btn-secondary" /> 
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,success"/>
                 </header>
@@ -47,6 +49,17 @@
                         </group>
                     </group>
                     <notebook>
+                        <page string="Tool call (JSON)" name="toolcall">
+                            <field name="tool_call_raw" 
+                                    nolabel="1"
+                                    widget="json_readonly" />
+                            <button name="action_edit_json_field"
+                                type="object"
+                                string="Edit"
+                                context="{'field_name': 'tool_call_raw'}"/>
+                        </page>                    
+                    
+                    
                         <page string="Arguments" name="arguments">
                             <field name="arguments" nolabel="1"
                                  widget="json_readonly" />

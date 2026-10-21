@@ -32,10 +32,12 @@ class FastMCPToolCall(models.Model):
 
     # --- Call parameters -------------------------------------------------
     tool_call_id = fields.Char('Tool call ID')
+    tool_call_raw = fields.Json('Tool Call (JSON)', help="JSON Tool Call from llm.")
     arguments = fields.Json(
         'Arguments (JSON)', 
         help="JSON object passed as `arguments` to call_tool.",
     )
+    tool_call_type = fields.Selection([('function', 'Function')], string="Type")
     timeout = fields.Integer(
         'Timeout (s)', default=60,
         help="Maximum duration of the whole call (connection included). 0 = no limit.",
@@ -43,11 +45,10 @@ class FastMCPToolCall(models.Model):
 
     # --- Execution & response -------------------------------------------
     state = fields.Selection(
-        [('draft', 'Draft'), ('success', 'Success'), ('error', 'Error')],
-        default='draft', store=True, copy=False, index=True,
-        compute="_compute_state"
+        [('draft', 'Draft'), ('ready', 'Ready'), ('running', 'Running'), ('success', 'Success'), ('error', 'Error')],
+        default='draft', copy=False, index=True,
     )
-    content = fields.Text('Content', compute="_compute_state")
+    content = fields.Text('Content')
     
     call_date = fields.Datetime('Called on', readonly=True, copy=False)
     duration = fields.Float('Duration (s)', readonly=True, copy=False, digits=(16, 3))
@@ -65,28 +66,6 @@ class FastMCPToolCall(models.Model):
     def _compute_display_name(self):
         for call in self:
             call.display_name = f"{call.tool_id.name or ''}"
-
-    @api.depends('raw_response')
-    def _compute_state(self):
-        for call in self:
-            if not call.raw_response:
-                call.state = 'draft'
-                call.content = ''
-            else:
-                if call.raw_response.get('isError'):
-                    call.state = 'error'
-                else:
-                    call.state = 'success'
-                    
-                texts = []
-                for block in call.raw_response.get('content', []):
-                    if type(block) == dict and block.get('type', None) == 'text':
-                        texts.append(block.get('text'))
-                    else:
-                        # image / audio / resource: kept in raw_response only
-                        pass
-                
-                call.content = "\n".join(texts)
 
             
     # ---------------------------------------------------------------------
@@ -114,9 +93,13 @@ class FastMCPToolCall(models.Model):
     @api.model
     def create_tool_call(self, tool):
         """ Create a tool call with json tool description returned by llm """
-
-        tool_vals = tool
-        tool_call = self.env['fastmcp.tool.call']
+        tool_call_vals = {'tool_call_raw': tool}
+        tool_call = self.env['fastmcp.tool.call'].create(tool_call_vals)
+        return tool_call
+    
+    def check_tool_call(self):
+        """ Check and complete the tool call """
+        tool_vals = {'test': 'test'}
         
         if tool_vals.get('type', '?') == 'function':
             function_name = tool_vals['function'].get('name', '?')
