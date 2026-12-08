@@ -197,19 +197,18 @@ class LitellmPrompt(models.Model):
                 # Call tools
                 for tool_message in tool_message_ids:
                     if tool_message.response_tool_call_id:
+                        print("-----------action_call_tool----------", tool_message)
                         tool_message.response_tool_call_id.action_call_tool()
-                    
-                        if tool_message.response_tool_call_id.state == 'success':
-                            tool_message.content = tool_message.response_tool_call_id.result_text
-                            tool_message_json = {
-                                'role': 'tool',
-                                'tool_call_id': tool_message.response_tool_call_id.tool_call_id,
-                                'content': tool_message.response_tool_call_id.result_text,
-                                
-                                }
-                            tool_message.message_json = tool_message_json
-                        else:
-                            tool_message.content = ''
+                        print("-----------action_call_tool----------", tool_message.response_tool_call_id)
+
+                        tool_message_json = {
+                            'role': 'tool',
+                            'tool_call_id': tool_message.response_tool_call_id.tool_call_id,
+                            'content': tool_message.response_tool_call_id.content,
+                            }
+                        tool_message.message_json = tool_message_json
+                        tool_message.content = tool_message.response_tool_call_id.content
+
     
                 # recall llm with tool response in messages
                 if tool_message_ids:

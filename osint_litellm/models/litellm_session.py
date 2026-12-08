@@ -62,7 +62,7 @@ class LitellmSession(models.Model):
         
     def get_internal_mcp(self):
         """ get default internal mcp """
-        # Todo filter and select mcp server by context
+        # TODO filter and select mcp server by context
         odoo_mcp = self.env['fastmcp.server'].search([('name', '=', 'internal_odoo')])
         return odoo_mcp
         

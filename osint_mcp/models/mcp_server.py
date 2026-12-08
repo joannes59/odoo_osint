@@ -42,7 +42,8 @@ class FastMCPServer(models.Model):
         
         result = []
         for tool in self.tool_ids:
-            result += tool.get_llm_schema()
+            if tool.enabled:
+                result += tool.get_llm_schema()
         return result
 
     @api.depends('tool_ids', 'resource_ids', 'prompt_ids')

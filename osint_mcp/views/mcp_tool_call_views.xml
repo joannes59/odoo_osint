@@ -26,10 +26,10 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_call_tool" type="object" string="Call tool"
+                    <button name="action_call_tool" type="object" string="Call"
                             class="btn-primary" />
-                    <button name="check_tool_call" type="object" string="Check tool"
-                            class="btn-secondary" /> 
+                    <button name="check_tool_call" type="object" string="Check"
+                            /> 
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,success"/>
                 </header>
@@ -79,6 +79,8 @@
                         </page>
                         <page string="Response" name="response" invisible="state == 'draft'">
                             <group>
+                                <field name="error_message"/>
+                            
                                 <field name="content"/>
                             </group>
                             <separator string="Structured content"
