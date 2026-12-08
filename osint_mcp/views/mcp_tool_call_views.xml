@@ -26,8 +26,10 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_call_tool" type="object" string="Call tool"
+                    <button name="action_call_tool" type="object" string="Call"
                             class="btn-primary" />
+                    <button name="check_tool_call" type="object" string="Check"
+                            /> 
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,success"/>
                 </header>
@@ -47,6 +49,17 @@
                         </group>
                     </group>
                     <notebook>
+                        <page string="Tool call (JSON)" name="toolcall">
+                            <field name="tool_call_raw" 
+                                    nolabel="1"
+                                    widget="json_readonly" />
+                            <button name="action_edit_json_field"
+                                type="object"
+                                string="Edit"
+                                context="{'field_name': 'tool_call_raw'}"/>
+                        </page>                    
+                    
+                    
                         <page string="Arguments" name="arguments">
                             <field name="arguments" nolabel="1"
                                  widget="json_readonly" />
@@ -55,19 +68,20 @@
                                 string="Edit"
                                 context="{'field_name': 'arguments', 'input_schema': input_schema}"/>
                                 
-                            <notebook>
-                                <page string="Tool description">
+             
+                                <group string="Tool description">
                                     <field name="tool_description" nolabel="1"/>
-                                </page>
-                                <page string="Input schema (reference)">
                                     <field name="input_schema" nolabel="1" widget="json_readonly"/>
-                                </page>
-                            </notebook>       
+                                    
+                                </group>
+
+                    
                         </page>
                         <page string="Response" name="response" invisible="state == 'draft'">
                             <group>
-                                <field name="error_message" invisible="not error_message"/>
-                                <field name="result_text"/>
+                                <field name="error_message"/>
+                            
+                                <field name="content"/>
                             </group>
                             <separator string="Structured content"
                                        invisible="not structured_content"/>

@@ -143,7 +143,7 @@ class LitellmPrompt(models.Model):
             
             # Ask LLM response
             messages = self.generate_messages()
-            print('--litellm----completion--messages-----------', messages)
+
             response = litellm.completion(
                 api_base=api_base,
                 api_key=api_key,
@@ -153,10 +153,9 @@ class LitellmPrompt(models.Model):
                 tool_choice=tool_choice,
                 keep_alive=keep_alive,
                 )
-            print('--litellm----completion--response-----------', response)
+
             # get llm response
             message_json  = self.to_json(response.choices[0].message)
-            print('------message_json----------', message_json)
 
             tool_calls = message_json.get('tool_calls')
             content = message_json.get('content')
@@ -167,7 +166,7 @@ class LitellmPrompt(models.Model):
             reply_message = {
                 'prompt_id': self.id,
                 'role': 'assistant',
-                'content': content,
+                'content': content or '',
                 'message_json': message_json,
 
                 'prompt_eval_count': usage.prompt_tokens,
@@ -179,6 +178,7 @@ class LitellmPrompt(models.Model):
                     'message_ids': [(0, 0, reply_message)],
                 })
             
+            print('------reply_message----------', reply_message)
             # Tools call response message
             if tool_calls:
                 tool_message_ids = self.env['litellm.prompt.message']
@@ -186,12 +186,10 @@ class LitellmPrompt(models.Model):
                 tool_message_vals['role'] = 'tool'  
 
                 for tool in tool_calls:
-                    tool_message_vals['tool_call_id'] = tool.get('id')      
-
-                       
+                    tool_message_vals['tool_call_id'] = tool.get('id')                             
                     tool_call = self.env['fastmcp.tool.call'].create_tool_call(tool)
-                    tool_message_vals['response_tool_call_id'] = tool_call.id
-                    
+                    print('----tool_call---------', tool_call)
+                    tool_message_vals['response_tool_call_id'] = tool_call.id                    
                     tool_message_ids += self.env['litellm.prompt.message'].create(tool_message_vals)    
                     
                 print('------tool_message_ids----------', tool_message_ids)
@@ -199,19 +197,18 @@ class LitellmPrompt(models.Model):
                 # Call tools
                 for tool_message in tool_message_ids:
                     if tool_message.response_tool_call_id:
+                        print("-----------action_call_tool----------", tool_message)
                         tool_message.response_tool_call_id.action_call_tool()
-                    
-                        if tool_message.response_tool_call_id.state == 'success':
-                            tool_message.content = tool_message.response_tool_call_id.result_text
-                            tool_message_json = {
-                                'role': 'tool',
-                                'tool_call_id': tool_message.response_tool_call_id.tool_call_id,
-                                'content': tool_message.response_tool_call_id.result_text,
-                                
-                                }
-                            tool_message.message_json = tool_message_json
-                        else:
-                            tool_message.content = ''
+                        print("-----------action_call_tool----------", tool_message.response_tool_call_id)
+
+                        tool_message_json = {
+                            'role': 'tool',
+                            'tool_call_id': tool_message.response_tool_call_id.tool_call_id,
+                            'content': tool_message.response_tool_call_id.content,
+                            }
+                        tool_message.message_json = tool_message_json
+                        tool_message.content = tool_message.response_tool_call_id.content
+
     
                 # recall llm with tool response in messages
                 if tool_message_ids:

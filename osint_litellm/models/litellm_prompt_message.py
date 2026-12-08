@@ -40,6 +40,7 @@ class LitellmPromptMessage(models.Model):
     cost = fields.Float("Cost")
     total_duration = fields.Float("Duration")
     
+    mcp_ids = fields.Many2many('fastmcp.server', string='MCP server')
     tool_call_id = fields.Char('Tool call ID')
     tool_calls = fields.Json('Tool calls (JSON)')
     response_tool_call_id = fields.Many2one('fastmcp.tool.call', string="Tool call")
