@@ -49,15 +49,21 @@ class LitellmSession(models.Model):
         """ return the litellm model to use """
         # TODO filter and select model by context
         
-        litellm_model = self.env['litellm.model'].search([], order='sequence asc', limit=1)
+        litellm_model = self.env['litellm.model'].search([('authorized', '=', True)], 
+                                                         order='sequence asc', 
+                                                         limit=1)
         return litellm_model
         
     def get_system_skill(self):
         """ return system message on create prompt """
         # TODO filter and select skill by context
-        skill_system = self.env['osint.agent.skill'].search(
+        skill_system_ids = self.env['osint.agent.skill'].search(
             [('role', '=', 'system')], order='sequence', limit=1)
-        message_system = skill_system.build_skill()
+        
+        message_system = ''
+        for skill_system in skill_system_ids:
+            message_system += skill_system.build_skill()
+            
         return message_system
         
     def get_internal_mcp(self):

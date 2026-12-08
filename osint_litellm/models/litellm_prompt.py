@@ -94,7 +94,7 @@ class LitellmPrompt(models.Model):
                 'content': self.message_system})
             
         for msg in self.message_ids:
-            if msg.message_json:
+            if msg.role != 'error' and msg.message_json:
                 messages.append(msg.message_json)
             
         return messages
@@ -132,7 +132,8 @@ class LitellmPrompt(models.Model):
             # Provider and model
             api_base = self.provider_id.host or None
             api_key = self.provider_id.get_apikey() or None
-            model = (self.model_id.provider_id.litellm_provider + '/' + self.model_id.model).lower()
+            model = (self.model_id.provider_id.litellm_provider + '/' + 
+                     self.model_id.model).lower()
             keep_alive = (self.model_id.provider_id.litellm_provider == 'OLLAMA') and '5m' or None
             
             # message system and tools
@@ -144,33 +145,47 @@ class LitellmPrompt(models.Model):
             # Ask LLM response
             messages = self.generate_messages()
 
-            response = litellm.completion(
-                api_base=api_base,
-                api_key=api_key,
-                model=model, 
-                messages=messages,
-                tools=tools,
-                tool_choice=tool_choice,
-                keep_alive=keep_alive,
-                )
-
-            # get llm response
-            message_json  = self.to_json(response.choices[0].message)
-
-            tool_calls = message_json.get('tool_calls')
-            content = message_json.get('content')
-            usage = response.usage
+            try:
+                response = litellm.completion(
+                    api_base=api_base,
+                    api_key=api_key,
+                    model=model, 
+                    messages=messages,
+                    tools=tools,
+                    tool_choice=tool_choice,
+                    keep_alive=keep_alive,
+                    )
+    
+                # get llm response
+                role = 'assistant'
+                message_json  = self.to_json(response.choices[0].message)
+    
+                tool_calls = message_json.get('tool_calls', [])
+                content = message_json.get('content')
+                prompt_tokens = response.usage.prompt_tokens
+                total_tokens = response.usage.total_tokens
+                
+            except Exception as e:
+                role = 'error'
+                content = e
+                prompt_tokens = 0
+                total_tokens = 0
+                tool_calls = []
+                message_json = {
+                    'role': role,
+                    'content': content
+                    }
 
                     
             # Save llm response in message_ids
             reply_message = {
                 'prompt_id': self.id,
-                'role': 'assistant',
+                'role': role,
                 'content': content or '',
                 'message_json': message_json,
 
-                'prompt_eval_count': usage.prompt_tokens,
-                'eval_count': usage.total_tokens,
+                'prompt_eval_count': prompt_tokens,
+                'eval_count': total_tokens,
                 'total_duration': time.time() - start_time,
             }
             self.write({
@@ -178,44 +193,44 @@ class LitellmPrompt(models.Model):
                     'message_ids': [(0, 0, reply_message)],
                 })
             
-            print('------reply_message----------', reply_message)
-            # Tools call response message
-            if tool_calls:
-                tool_message_ids = self.env['litellm.prompt.message']
-                tool_message_vals = {'prompt_id': self.id}
-                tool_message_vals['role'] = 'tool'  
+            # Create Tools call response message
+            tool_message_ids = self.env['litellm.prompt.message']
+            tool_message_done_ids = self.env['litellm.prompt.message']
+            
+            for tool in tool_calls:
+                tool_message_vals = {'prompt_id': self.id, 'role': 'tool'}
+                tool_message_vals['tool_call_id'] = tool.get('id')                             
+                tool_call = self.env['fastmcp.tool.call'].create_tool_call(tool)
+                tool_message_vals['response_tool_call_id'] = tool_call.id                    
+                tool_message_ids += self.env['litellm.prompt.message'].create(tool_message_vals)    
+                
 
-                for tool in tool_calls:
-                    tool_message_vals['tool_call_id'] = tool.get('id')                             
-                    tool_call = self.env['fastmcp.tool.call'].create_tool_call(tool)
-                    print('----tool_call---------', tool_call)
-                    tool_message_vals['response_tool_call_id'] = tool_call.id                    
-                    tool_message_ids += self.env['litellm.prompt.message'].create(tool_message_vals)    
+            # Call tools
+            for tool_message in tool_message_ids:
+                if tool_message.response_tool_call_id:
+                    tool_message.response_tool_call_id.action_call_tool()
+
+                    tool_message_json = {
+                        'role': 'tool',
+                        'tool_call_id': tool_message.response_tool_call_id.tool_call_id,
+                        'content': tool_message.response_tool_call_id.content,
+                        }
+                    tool_message.message_json = tool_message_json
+                    tool_message.content = tool_message.response_tool_call_id.content
+
+            # Post function in tool
+            for tool_message in tool_message_ids:
+                if tool_message.response_tool_call_id:
+                    pass
                     
-                print('------tool_message_ids----------', tool_message_ids)
+            
+                
+                
+            # recall llm with tool response in messages
+            if tool_message_ids:
+                loop += 1
+                self.send(role='tool', loop=loop)
 
-                # Call tools
-                for tool_message in tool_message_ids:
-                    if tool_message.response_tool_call_id:
-                        print("-----------action_call_tool----------", tool_message)
-                        tool_message.response_tool_call_id.action_call_tool()
-                        print("-----------action_call_tool----------", tool_message.response_tool_call_id)
-
-                        tool_message_json = {
-                            'role': 'tool',
-                            'tool_call_id': tool_message.response_tool_call_id.tool_call_id,
-                            'content': tool_message.response_tool_call_id.content,
-                            }
-                        tool_message.message_json = tool_message_json
-                        tool_message.content = tool_message.response_tool_call_id.content
-
-    
-                # recall llm with tool response in messages
-                if tool_message_ids:
-                    loop += 1
-                    print('--------recall llm with tool---------')
-                    self.send(role='tool', loop=loop)
-                    print('--------response llm with tool---------')
 
         except Exception as e:
             raise UserError("Failed to send prompt: %s" % str(e))

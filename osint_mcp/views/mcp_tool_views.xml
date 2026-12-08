@@ -87,6 +87,8 @@
                         </page>
                         <page string="Output Schema" name="output_schema">
                             <field name="output_schema" widget="json_readonly"/>
+                            <field name="output_function"/>
+                            
                         </page>
                         <page string="Annotations" name="annotations">
                             <field name="annotations" widget="text"/>
