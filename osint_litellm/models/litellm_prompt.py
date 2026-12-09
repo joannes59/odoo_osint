@@ -220,13 +220,12 @@ class LitellmPrompt(models.Model):
 
             # Post function in tool
             for tool_message in tool_message_ids:
-                if tool_message.response_tool_call_id:
-                    pass
+                output_function = tool_message.response_tool_call_id.tool_id.output_function
+                if output_function:
+                    self.output_function(tool_message)
+                    tool_message_ids -= tool_message
                     
-            
-                
-                
-            # recall llm with tool response in messages
+            # Recall llm with tool response in messages
             if tool_message_ids:
                 loop += 1
                 self.send(role='tool', loop=loop)
@@ -237,6 +236,40 @@ class LitellmPrompt(models.Model):
 
         return self.response
     
+    def output_function(self, tool_message):
+        """ Execute post function of a tool """
+        self.ensure_one()
+        
+        output_function = tool_message.response_tool_call_id.tool_id.output_function
+        
+        if output_function == 'odoo_echo':
+            
+            tool_call = tool_message.response_tool_call_id
+            
+            raw_response = tool_call.raw_response
+            
+            if not raw_response.get('isError'):
+                content = raw_response.get('structuredContent', {}).get('result', '')
+            
+            # Save llm response in message_ids
+            message_json = {
+                'role': 'assistant',
+                'content': content or '',
+            }
+            
+            reply_message = {
+                'prompt_id': self.id,
+                'role': 'assistant',
+                'content': content or '',
+                'message_json': message_json,
+            }
+            self.write({
+                    'response': content,
+                    'message_ids': [(0, 0, reply_message)],
+                })
+
+        
+
 
     def action_send(self, role='user'):
         """ return llm response to prompt view """

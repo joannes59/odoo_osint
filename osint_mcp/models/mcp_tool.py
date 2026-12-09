@@ -20,12 +20,21 @@ class FastMCPTool(models.Model):
     title = fields.Char('Title')
     description = fields.Text('Description')
     input_schema = fields.Json('Input Schema')
+    input_function = fields.Selection([
+        ('input_check', 'Input check'),
+       
+        ], string="Input function", 
+        help="Function to call before load input schema.")
+    
     output_schema = fields.Json('Output Schema')
+    
     output_function = fields.Selection([
         ('odoo_echo', 'odoo_echo'),
         ('odoo_action', 'odoo_action')
         
-        ], string="Function after tool calling")
+        ], string="Post function", 
+        help="Function to call after python execution.")
+    
     annotations = fields.Json('Annotations')
     code = fields.Text('Python code')
     
