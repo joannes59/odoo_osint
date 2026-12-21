@@ -26,6 +26,7 @@ class LitellmPromptMessage(models.Model):
 
     role = fields.Selection([
         ('system', 'System'),
+        ('error', 'Error'),
         ('developer', 'Developer'),
         ('tool', 'Tool'),
         ('user', 'User'),

@@ -21,7 +21,9 @@
                 <sheet>
                     <group>
                         <group name="configuration" string="Configuration">
-                            <field name="model_id"/>
+                            <field name="model_id"
+                                   domain="[('authorized', '=', True)]"
+                                   options="{'no_create': True, 'no_create_edit': True}"/>
                             <field name="provider_id"/>
                         </group>
                     </group>

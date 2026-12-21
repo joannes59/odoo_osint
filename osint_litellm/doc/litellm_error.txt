@@ -1,0 +1,33 @@
+import litellm
+from litellm import (
+    RateLimitError, APIConnectionError, Timeout,
+    ServiceUnavailableError, AuthenticationError,
+    BadRequestError, NotFoundError, ContextWindowExceededError,
+)
+
+def ask(messages):
+    try:
+        response = litellm.completion(
+            model="gpt-4o",
+            messages=messages,
+            timeout=30,
+            num_retries=3,  # retry automatique (backoff) sur erreurs transitoires
+            fallbacks=["claude-sonnet-4-5", "gemini/gemini-2.0-flash"],  # modèles de secours
+        )
+        return response.choices[0].message.content
+
+    except ContextWindowExceededError:
+        # Trop long : tronquer/résumer l'historique puis réessayer
+        ...
+    except (RateLimitError, ServiceUnavailableError, Timeout, APIConnectionError):
+        # Transitoire : déjà retenté num_retries fois, on abandonne proprement
+        return None
+    except (AuthenticationError, NotFoundError):
+        # Config : clé invalide, modèle inexistant -> inutile de réessayer
+        raise
+    except BadRequestError:
+        # Requête mal formée : bug de ton côté
+        raise
+    except litellm.APIError as e:
+        # Autres erreurs côté provider
+        ...
